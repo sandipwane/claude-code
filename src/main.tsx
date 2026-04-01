@@ -6,15 +6,15 @@
 //    key) in parallel — isRemoteManagedSettingsEligible() otherwise reads them
 //    sequentially via sync spawn inside applySafeConfigEnvironmentVariables()
 //    (~65ms on every macOS startup)
-import { profileCheckpoint, profileReport } from './utils/startupProfiler.js';
+import { profileCheckpoint, profileReport } from './infra/utils/startupProfiler.js';
 
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 profileCheckpoint('main_tsx_entry');
-import { startMdmRawRead } from './utils/settings/mdm/rawRead.js';
+import { startMdmRawRead } from './features/config/utils/settings/mdm/rawRead.js';
 
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 startMdmRawRead();
-import { ensureKeychainPrefetchCompleted, startKeychainPrefetch } from './utils/secureStorage/keychainPrefetch.js';
+import { ensureKeychainPrefetchCompleted, startKeychainPrefetch } from './features/auth/utils/secureStorage/keychainPrefetch.js';
 
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 startKeychainPrefetch();
@@ -26,184 +26,184 @@ import mapValues from 'lodash-es/mapValues.js';
 import pickBy from 'lodash-es/pickBy.js';
 import uniqBy from 'lodash-es/uniqBy.js';
 import React from 'react';
-import { getOauthConfig } from './constants/oauth.js';
-import { getRemoteSessionUrl } from './constants/product.js';
-import { getSystemContext, getUserContext } from './context.js';
-import { init, initializeTelemetryAfterTrust } from './entrypoints/init.js';
-import { addToHistory } from './history.js';
-import type { Root } from './ink.js';
-import { launchRepl } from './replLauncher.js';
-import { hasGrowthBookEnvOverride, initializeGrowthBook, refreshGrowthBookAfterAuthChange } from './services/analytics/growthbook.js';
-import { fetchBootstrapData } from './services/api/bootstrap.js';
-import { type DownloadResult, downloadSessionFiles, type FilesApiConfig, parseFileSpecs } from './services/api/filesApi.js';
-import { prefetchPassesEligibility } from './services/api/referral.js';
-import { prefetchOfficialMcpUrls } from './services/mcp/officialRegistry.js';
-import type { McpSdkServerConfig, McpServerConfig, ScopedMcpServerConfig } from './services/mcp/types.js';
-import { isPolicyAllowed, loadPolicyLimits, refreshPolicyLimits, waitForPolicyLimitsToLoad } from './services/policyLimits/index.js';
-import { loadRemoteManagedSettings, refreshRemoteManagedSettings } from './services/remoteManagedSettings/index.js';
-import type { ToolInputJSONSchema } from './Tool.js';
-import { createSyntheticOutputTool, isSyntheticOutputToolEnabled } from './tools/SyntheticOutputTool/SyntheticOutputTool.js';
-import { getTools } from './tools.js';
-import { canUserConfigureAdvisor, getInitialAdvisorSetting, isAdvisorEnabled, isValidAdvisorModel, modelSupportsAdvisor } from './utils/advisor.js';
-import { isAgentSwarmsEnabled } from './utils/agentSwarmsEnabled.js';
-import { count, uniq } from './utils/array.js';
-import { installAsciicastRecorder } from './utils/asciicast.js';
-import { getSubscriptionType, isClaudeAISubscriber, prefetchAwsCredentialsAndBedRockInfoIfSafe, prefetchGcpCredentialsIfSafe, validateForceLoginOrg } from './utils/auth.js';
-import { checkHasTrustDialogAccepted, getGlobalConfig, getRemoteControlAtStartup, isAutoUpdaterDisabled, saveGlobalConfig } from './utils/config.js';
-import { seedEarlyInput, stopCapturingEarlyInput } from './utils/earlyInput.js';
-import { getInitialEffortSetting, parseEffortValue } from './utils/effort.js';
-import { getInitialFastModeSetting, isFastModeEnabled, prefetchFastModeStatus, resolveFastModeStatusFromCache } from './utils/fastMode.js';
-import { applyConfigEnvironmentVariables } from './utils/managedEnv.js';
-import { createSystemMessage, createUserMessage } from './utils/messages.js';
-import { getPlatform } from './utils/platform.js';
-import { getBaseRenderOptions } from './utils/renderOptions.js';
-import { getSessionIngressAuthToken } from './utils/sessionIngressAuth.js';
-import { settingsChangeDetector } from './utils/settings/changeDetector.js';
-import { skillChangeDetector } from './utils/skills/skillChangeDetector.js';
-import { jsonParse, writeFileSync_DEPRECATED } from './utils/slowOperations.js';
-import { computeInitialTeamContext } from './utils/swarm/reconnection.js';
-import { initializeWarningHandler } from './utils/warningHandler.js';
-import { isWorktreeModeEnabled } from './utils/worktreeModeEnabled.js';
+import { getOauthConfig } from './shared/constants/oauth.js';
+import { getRemoteSessionUrl } from './shared/constants/product.js';
+import { getSystemContext, getUserContext } from './core/engine/context.js';
+import { init, initializeTelemetryAfterTrust } from './infra/entrypoints/init.js';
+import { addToHistory } from './infra/history.js';
+import type { Root } from './ui/ink.js';
+import { launchRepl } from './ui/replLauncher.js';
+import { hasGrowthBookEnvOverride, initializeGrowthBook, refreshGrowthBookAfterAuthChange } from './infra/analytics/growthbook.js';
+import { fetchBootstrapData } from './infra/api/bootstrap.js';
+import { type DownloadResult, downloadSessionFiles, type FilesApiConfig, parseFileSpecs } from './infra/api/filesApi.js';
+import { prefetchPassesEligibility } from './infra/api/referral.js';
+import { prefetchOfficialMcpUrls } from './features/mcp/services/officialRegistry.js';
+import type { McpSdkServerConfig, McpServerConfig, ScopedMcpServerConfig } from './features/mcp/services/types.js';
+import { isPolicyAllowed, loadPolicyLimits, refreshPolicyLimits, waitForPolicyLimitsToLoad } from './infra/policyLimits/index.js';
+import { loadRemoteManagedSettings, refreshRemoteManagedSettings } from './features/config/services/remoteManagedSettings/index.js';
+import type { ToolInputJSONSchema } from './core/tools/Tool.js';
+import { createSyntheticOutputTool, isSyntheticOutputToolEnabled } from './core/tools/SyntheticOutputTool/SyntheticOutputTool.js';
+import { getTools } from './core/tools/registry.js';
+import { canUserConfigureAdvisor, getInitialAdvisorSetting, isAdvisorEnabled, isValidAdvisorModel, modelSupportsAdvisor } from './core/utils/advisor.js';
+import { isAgentSwarmsEnabled } from './features/agents/utils/agentSwarmsEnabled.js';
+import { count, uniq } from './shared/utils/array.js';
+import { installAsciicastRecorder } from './infra/utils/asciicast.js';
+import { getSubscriptionType, isClaudeAISubscriber, prefetchAwsCredentialsAndBedRockInfoIfSafe, prefetchGcpCredentialsIfSafe, validateForceLoginOrg } from './features/auth/utils/auth.js';
+import { checkHasTrustDialogAccepted, getGlobalConfig, getRemoteControlAtStartup, isAutoUpdaterDisabled, saveGlobalConfig } from './features/config/utils/config.js';
+import { seedEarlyInput, stopCapturingEarlyInput } from './infra/utils/earlyInput.js';
+import { getInitialEffortSetting, parseEffortValue } from './core/utils/effort.js';
+import { getInitialFastModeSetting, isFastModeEnabled, prefetchFastModeStatus, resolveFastModeStatusFromCache } from './core/utils/fastMode.js';
+import { applyConfigEnvironmentVariables } from './features/config/utils/managedEnv.js';
+import { createSystemMessage, createUserMessage } from './core/utils/messages.js';
+import { getPlatform } from './infra/utils/platform.js';
+import { getBaseRenderOptions } from './ui/utils/renderOptions.js';
+import { getSessionIngressAuthToken } from './features/session/utils/sessionIngressAuth.js';
+import { settingsChangeDetector } from './features/config/utils/settings/changeDetector.js';
+import { skillChangeDetector } from './features/skills/utils/skillChangeDetector.js';
+import { jsonParse, writeFileSync_DEPRECATED } from './shared/utils/slowOperations.js';
+import { computeInitialTeamContext } from './features/agents/utils/swarm/reconnection.js';
+import { initializeWarningHandler } from './infra/utils/warningHandler.js';
+import { isWorktreeModeEnabled } from './features/git/utils/worktreeModeEnabled.js';
 
 // Lazy require to avoid circular dependency: teammate.ts -> AppState.tsx -> ... -> main.tsx
 /* eslint-disable @typescript-eslint/no-require-imports */
-const getTeammateUtils = () => require('./utils/teammate.js') as typeof import('./utils/teammate.js');
-const getTeammatePromptAddendum = () => require('./utils/swarm/teammatePromptAddendum.js') as typeof import('./utils/swarm/teammatePromptAddendum.js');
-const getTeammateModeSnapshot = () => require('./utils/swarm/backends/teammateModeSnapshot.js') as typeof import('./utils/swarm/backends/teammateModeSnapshot.js');
+const getTeammateUtils = () => require('./features/agents/utils/teammate.js') as typeof import('./features/agents/utils/teammate.js');
+const getTeammatePromptAddendum = () => require('./features/agents/utils/swarm/teammatePromptAddendum.js') as typeof import('./features/agents/utils/swarm/teammatePromptAddendum.js');
+const getTeammateModeSnapshot = () => require('./features/agents/utils/swarm/backends/teammateModeSnapshot.js') as typeof import('./features/agents/utils/swarm/backends/teammateModeSnapshot.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 // Dead code elimination: conditional import for COORDINATOR_MODE
 /* eslint-disable @typescript-eslint/no-require-imports */
-const coordinatorModeModule = feature('COORDINATOR_MODE') ? require('./coordinator/coordinatorMode.js') as typeof import('./coordinator/coordinatorMode.js') : null;
+const coordinatorModeModule = feature('COORDINATOR_MODE') ? require('./features/agents/coordinator/coordinatorMode.js') as typeof import('./features/agents/coordinator/coordinatorMode.js') : null;
 /* eslint-enable @typescript-eslint/no-require-imports */
 // Dead code elimination: conditional import for KAIROS (assistant mode)
 /* eslint-disable @typescript-eslint/no-require-imports */
-const assistantModule = feature('KAIROS') ? require('./assistant/index.js') as typeof import('./assistant/index.js') : null;
-const kairosGate = feature('KAIROS') ? require('./assistant/gate.js') as typeof import('./assistant/gate.js') : null;
+const assistantModule = feature('KAIROS') ? require('./features/skills/core/bundled/index.js') as typeof import('./features/skills/core/bundled/index.js') : null;
+const kairosGate = feature('KAIROS') ? require('./features/assistant/gate.js') as typeof import('./features/assistant/gate.js') : null;
 import { relative, resolve } from 'path';
-import { isAnalyticsDisabled } from 'src/services/analytics/config.js';
-import { getFeatureValue_CACHED_MAY_BE_STALE } from 'src/services/analytics/growthbook.js';
-import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from 'src/services/analytics/index.js';
-import { initializeAnalyticsGates } from 'src/services/analytics/sink.js';
-import { getOriginalCwd, setAdditionalDirectoriesForClaudeMd, setIsRemoteMode, setMainLoopModelOverride, setMainThreadAgentType, setTeleportedSessionInfo } from './bootstrap/state.js';
-import { filterCommandsForRemoteMode, getCommands } from './commands.js';
-import type { StatsStore } from './context/stats.js';
-import { launchAssistantInstallWizard, launchAssistantSessionChooser, launchInvalidSettingsDialog, launchResumeChooser, launchSnapshotUpdateDialog, launchTeleportRepoMismatchDialog, launchTeleportResumeWrapper } from './dialogLaunchers.js';
-import { SHOW_CURSOR } from './ink/termio/dec.js';
-import { exitWithError, exitWithMessage, getRenderContext, renderAndRun, showSetupScreens } from './interactiveHelpers.js';
-import { initBuiltinPlugins } from './plugins/bundled/index.js';
+import { isAnalyticsDisabled } from './infra/analytics/config.js';
+import { getFeatureValue_CACHED_MAY_BE_STALE } from './infra/analytics/growthbook.js';
+import { type AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS, logEvent } from './infra/analytics/index.js';
+import { initializeAnalyticsGates } from './infra/analytics/sink.js';
+import { getOriginalCwd, setAdditionalDirectoriesForClaudeMd, setIsRemoteMode, setMainLoopModelOverride, setMainThreadAgentType, setTeleportedSessionInfo } from './infra/bootstrap/state.js';
+import { filterCommandsForRemoteMode, getCommands } from './core/commands/registry.js';
+import type { StatsStore } from './features/memory/context/stats.js';
+import { launchAssistantInstallWizard, launchAssistantSessionChooser, launchInvalidSettingsDialog, launchResumeChooser, launchSnapshotUpdateDialog, launchTeleportRepoMismatchDialog, launchTeleportResumeWrapper } from './ui/dialogLaunchers.js';
+import { SHOW_CURSOR } from './ui/ink/termio/dec.js';
+import { exitWithError, exitWithMessage, getRenderContext, renderAndRun, showSetupScreens } from './ui/interactiveHelpers.js';
+import { initBuiltinPlugins } from './features/plugins/core/bundled/index.js';
 /* eslint-enable @typescript-eslint/no-require-imports */
-import { checkQuotaStatus } from './services/claudeAiLimits.js';
-import { getMcpToolsCommandsAndResources, prefetchAllMcpResources } from './services/mcp/client.js';
-import { VALID_INSTALLABLE_SCOPES, VALID_UPDATE_SCOPES } from './services/plugins/pluginCliCommands.js';
-import { initBundledSkills } from './skills/bundled/index.js';
-import type { AgentColorName } from './tools/AgentTool/agentColorManager.js';
-import { getActiveAgentsFromList, getAgentDefinitionsWithOverrides, isBuiltInAgent, isCustomAgent, parseAgentsFromJson } from './tools/AgentTool/loadAgentsDir.js';
-import type { LogOption } from './types/logs.js';
+import { checkQuotaStatus } from './infra/services/claudeAiLimits.js';
+import { getMcpToolsCommandsAndResources, prefetchAllMcpResources } from './features/mcp/services/client.js';
+import { VALID_INSTALLABLE_SCOPES, VALID_UPDATE_SCOPES } from './features/plugins/services/pluginCliCommands.js';
+import { initBundledSkills } from './features/skills/core/bundled/index.js';
+import type { AgentColorName } from './features/agents/tools/AgentTool/agentColorManager.js';
+import { getActiveAgentsFromList, getAgentDefinitionsWithOverrides, isBuiltInAgent, isCustomAgent, parseAgentsFromJson } from './features/agents/tools/AgentTool/loadAgentsDir.js';
+import type { LogOption } from './shared/types/logs.js';
 import type { Message as MessageType } from './types/message.js';
-import { assertMinVersion } from './utils/autoUpdater.js';
-import { CLAUDE_IN_CHROME_SKILL_HINT, CLAUDE_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER } from './utils/claudeInChrome/prompt.js';
-import { setupClaudeInChrome, shouldAutoEnableClaudeInChrome, shouldEnableClaudeInChrome } from './utils/claudeInChrome/setup.js';
-import { getContextWindowForModel } from './utils/context.js';
-import { loadConversationForResume } from './utils/conversationRecovery.js';
-import { buildDeepLinkBanner } from './utils/deepLink/banner.js';
-import { hasNodeOption, isBareMode, isEnvTruthy, isInProtectedNamespace } from './utils/envUtils.js';
-import { refreshExampleCommands } from './utils/exampleCommands.js';
-import type { FpsMetrics } from './utils/fpsTracker.js';
-import { getWorktreePaths } from './utils/getWorktreePaths.js';
-import { findGitRoot, getBranch, getIsGit, getWorktreeCount } from './utils/git.js';
-import { getGhAuthStatus } from './utils/github/ghAuthStatus.js';
-import { safeParseJSON } from './utils/json.js';
-import { logError } from './utils/log.js';
-import { getModelDeprecationWarning } from './utils/model/deprecation.js';
-import { getDefaultMainLoopModel, getUserSpecifiedModelSetting, normalizeModelStringForAPI, parseUserSpecifiedModel } from './utils/model/model.js';
-import { ensureModelStringsInitialized } from './utils/model/modelStrings.js';
-import { PERMISSION_MODES } from './utils/permissions/PermissionMode.js';
-import { checkAndDisableBypassPermissions, getAutoModeEnabledStateIfCached, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto, parseToolListFromCLI, removeDangerousPermissions, stripDangerousPermissionsForAutoMode, verifyAutoModeGateAccess } from './utils/permissions/permissionSetup.js';
-import { cleanupOrphanedPluginVersionsInBackground } from './utils/plugins/cacheUtils.js';
-import { initializeVersionedPlugins } from './utils/plugins/installedPluginsManager.js';
-import { getManagedPluginNames } from './utils/plugins/managedPlugins.js';
-import { getGlobExclusionsForPluginCache } from './utils/plugins/orphanedPluginFilter.js';
-import { getPluginSeedDirs } from './utils/plugins/pluginDirectories.js';
-import { countFilesRoundedRg } from './utils/ripgrep.js';
-import { processSessionStartHooks, processSetupHooks } from './utils/sessionStart.js';
-import { cacheSessionTitle, getSessionIdFromLog, loadTranscriptFromFile, saveAgentSetting, saveMode, searchSessionsByCustomTitle, sessionIdExists } from './utils/sessionStorage.js';
-import { ensureMdmSettingsLoaded } from './utils/settings/mdm/settings.js';
-import { getInitialSettings, getManagedSettingsKeysForLogging, getSettingsForSource, getSettingsWithErrors } from './utils/settings/settings.js';
-import { resetSettingsCache } from './utils/settings/settingsCache.js';
-import type { ValidationError } from './utils/settings/validation.js';
-import { DEFAULT_TASKS_MODE_TASK_LIST_ID, TASK_STATUSES } from './utils/tasks.js';
-import { logPluginLoadErrors, logPluginsEnabledForSession } from './utils/telemetry/pluginTelemetry.js';
-import { logSkillsLoaded } from './utils/telemetry/skillLoadedEvent.js';
-import { generateTempFilePath } from './utils/tempfile.js';
-import { validateUuid } from './utils/uuid.js';
+import { assertMinVersion } from './features/config/utils/autoUpdater.js';
+import { CLAUDE_IN_CHROME_SKILL_HINT, CLAUDE_IN_CHROME_SKILL_HINT_WITH_WEBBROWSER } from './features/config/utils/claudeInChrome/prompt.js';
+import { setupClaudeInChrome, shouldAutoEnableClaudeInChrome, shouldEnableClaudeInChrome } from './features/config/utils/claudeInChrome/setup.js';
+import { getContextWindowForModel } from './features/memory/utils/context.js';
+import { loadConversationForResume } from './features/session/utils/conversationRecovery.js';
+import { buildDeepLinkBanner } from './features/config/utils/deepLink/banner.js';
+import { hasNodeOption, isBareMode, isEnvTruthy, isInProtectedNamespace } from './features/config/utils/envUtils.js';
+import { refreshExampleCommands } from './ui/utils/exampleCommands.js';
+import type { FpsMetrics } from './infra/utils/fpsTracker.js';
+import { getWorktreePaths } from './features/git/utils/getWorktreePaths.js';
+import { findGitRoot, getBranch, getIsGit, getWorktreeCount } from './features/git/utils/git.js';
+import { getGhAuthStatus } from './features/github/utils/ghAuthStatus.js';
+import { safeParseJSON } from './shared/utils/json.js';
+import { logError } from './infra/utils/log.js';
+import { getModelDeprecationWarning } from './core/utils/model/deprecation.js';
+import { getDefaultMainLoopModel, getUserSpecifiedModelSetting, normalizeModelStringForAPI, parseUserSpecifiedModel } from './core/utils/model/model.js';
+import { ensureModelStringsInitialized } from './core/utils/model/modelStrings.js';
+import { PERMISSION_MODES } from './core/permissions/utils/PermissionMode.js';
+import { checkAndDisableBypassPermissions, getAutoModeEnabledStateIfCached, initializeToolPermissionContext, initialPermissionModeFromCLI, isDefaultPermissionModeAuto, parseToolListFromCLI, removeDangerousPermissions, stripDangerousPermissionsForAutoMode, verifyAutoModeGateAccess } from './core/permissions/utils/permissionSetup.js';
+import { cleanupOrphanedPluginVersionsInBackground } from './features/plugins/utils/cacheUtils.js';
+import { initializeVersionedPlugins } from './features/plugins/utils/installedPluginsManager.js';
+import { getManagedPluginNames } from './features/plugins/utils/managedPlugins.js';
+import { getGlobExclusionsForPluginCache } from './features/plugins/utils/orphanedPluginFilter.js';
+import { getPluginSeedDirs } from './features/plugins/utils/pluginDirectories.js';
+import { countFilesRoundedRg } from './features/filesystem/utils/ripgrep.js';
+import { processSessionStartHooks, processSetupHooks } from './features/session/utils/sessionStart.js';
+import { cacheSessionTitle, getSessionIdFromLog, loadTranscriptFromFile, saveAgentSetting, saveMode, searchSessionsByCustomTitle, sessionIdExists } from './features/session/utils/sessionStorage.js';
+import { ensureMdmSettingsLoaded } from './features/config/utils/settings/mdm/settings.js';
+import { getInitialSettings, getManagedSettingsKeysForLogging, getSettingsForSource, getSettingsWithErrors } from './features/config/utils/settings/settings.js';
+import { resetSettingsCache } from './features/config/utils/settings/settingsCache.js';
+import type { ValidationError } from './features/config/utils/settings/validation.js';
+import { DEFAULT_TASKS_MODE_TASK_LIST_ID, TASK_STATUSES } from './features/tasks/utils/tasks.js';
+import { logPluginLoadErrors, logPluginsEnabledForSession } from './infra/telemetry/pluginTelemetry.js';
+import { logSkillsLoaded } from './infra/telemetry/skillLoadedEvent.js';
+import { generateTempFilePath } from './infra/utils/tempfile.js';
+import { validateUuid } from './shared/utils/uuid.js';
 // Plugin startup checks are now handled non-blockingly in REPL.tsx
 
-import { registerMcpAddCommand } from 'src/commands/mcp/addCommand.js';
-import { registerMcpXaaIdpCommand } from 'src/commands/mcp/xaaIdpCommand.js';
-import { logPermissionContextForAnts } from 'src/services/internalLogging.js';
-import { fetchClaudeAIMcpConfigsIfEligible } from 'src/services/mcp/claudeai.js';
-import { clearServerCache } from 'src/services/mcp/client.js';
-import { areMcpConfigsAllowedWithEnterpriseMcpConfig, dedupClaudeAiMcpServers, doesEnterpriseMcpConfigExist, filterMcpServersByPolicy, getClaudeCodeMcpConfigs, getMcpServerSignature, parseMcpConfig, parseMcpConfigFromFilePath } from 'src/services/mcp/config.js';
-import { excludeCommandsByServer, excludeResourcesByServer } from 'src/services/mcp/utils.js';
-import { isXaaEnabled } from 'src/services/mcp/xaaIdpLogin.js';
-import { getRelevantTips } from 'src/services/tips/tipRegistry.js';
-import { logContextMetrics } from 'src/utils/api.js';
-import { CLAUDE_IN_CHROME_MCP_SERVER_NAME, isClaudeInChromeMCPServer } from 'src/utils/claudeInChrome/common.js';
-import { registerCleanup } from 'src/utils/cleanupRegistry.js';
-import { eagerParseCliFlag } from 'src/utils/cliArgs.js';
-import { createEmptyAttributionState } from 'src/utils/commitAttribution.js';
-import { countConcurrentSessions, registerSession, updateSessionName } from 'src/utils/concurrentSessions.js';
-import { getCwd } from 'src/utils/cwd.js';
-import { logForDebugging, setHasFormattedOutput } from 'src/utils/debug.js';
-import { errorMessage, getErrnoCode, isENOENT, TeleportOperationError, toError } from 'src/utils/errors.js';
-import { getFsImplementation, safeResolvePath } from 'src/utils/fsOperations.js';
-import { gracefulShutdown, gracefulShutdownSync } from 'src/utils/gracefulShutdown.js';
-import { setAllHookEventsEnabled } from 'src/utils/hooks/hookEvents.js';
-import { refreshModelCapabilities } from 'src/utils/model/modelCapabilities.js';
-import { peekForStdinData, writeToStderr } from 'src/utils/process.js';
-import { setCwd } from 'src/utils/Shell.js';
-import { type ProcessedResume, processResumedConversation } from 'src/utils/sessionRestore.js';
-import { parseSettingSourcesFlag } from 'src/utils/settings/constants.js';
-import { plural } from 'src/utils/stringUtils.js';
-import { type ChannelEntry, getInitialMainLoopModel, getIsNonInteractiveSession, getSdkBetas, getSessionId, getUserMsgOptIn, setAllowedChannels, setAllowedSettingSources, setChromeFlagOverride, setClientType, setCwdState, setDirectConnectServerUrl, setFlagSettingsPath, setInitialMainLoopModel, setInlinePlugins, setIsInteractive, setKairosActive, setOriginalCwd, setQuestionPreviewFormat, setSdkBetas, setSessionBypassPermissionsMode, setSessionPersistenceDisabled, setSessionSource, setUserMsgOptIn, switchSession } from './bootstrap/state.js';
+import { registerMcpAddCommand } from './features/mcp/commands/mcp/addCommand.js';
+import { registerMcpXaaIdpCommand } from './features/mcp/commands/mcp/xaaIdpCommand.js';
+import { logPermissionContextForAnts } from './infra/services/internalLogging.js';
+import { fetchClaudeAIMcpConfigsIfEligible } from './features/mcp/services/claudeai.js';
+import { clearServerCache } from './features/mcp/services/client.js';
+import { areMcpConfigsAllowedWithEnterpriseMcpConfig, dedupClaudeAiMcpServers, doesEnterpriseMcpConfigExist, filterMcpServersByPolicy, getClaudeCodeMcpConfigs, getMcpServerSignature, parseMcpConfig, parseMcpConfigFromFilePath } from './features/mcp/services/config.js';
+import { excludeCommandsByServer, excludeResourcesByServer } from './features/mcp/services/utils.js';
+import { isXaaEnabled } from './features/mcp/services/xaaIdpLogin.js';
+import { getRelevantTips } from './infra/tips/tipRegistry.js';
+import { logContextMetrics } from './shared/utils/api.js';
+import { CLAUDE_IN_CHROME_MCP_SERVER_NAME, isClaudeInChromeMCPServer } from './features/config/utils/claudeInChrome/common.js';
+import { registerCleanup } from './core/utils/cleanupRegistry.js';
+import { eagerParseCliFlag } from './features/config/utils/cliArgs.js';
+import { createEmptyAttributionState } from './features/git/utils/commitAttribution.js';
+import { countConcurrentSessions, registerSession, updateSessionName } from './features/session/utils/concurrentSessions.js';
+import { getCwd } from './shared/utils/cwd.js';
+import { logForDebugging, setHasFormattedOutput } from './infra/utils/debug.js';
+import { errorMessage, getErrnoCode, isENOENT, TeleportOperationError, toError } from './infra/utils/errors.js';
+import { getFsImplementation, safeResolvePath } from './features/filesystem/utils/fsOperations.js';
+import { gracefulShutdown, gracefulShutdownSync } from './infra/utils/gracefulShutdown.js';
+import { setAllHookEventsEnabled } from './features/config/utils/hooks/hookEvents.js';
+import { refreshModelCapabilities } from './core/utils/model/modelCapabilities.js';
+import { peekForStdinData, writeToStderr } from './infra/utils/process.js';
+import { setCwd } from './features/shell/utils/Shell.js';
+import { type ProcessedResume, processResumedConversation } from './features/session/utils/sessionRestore.js';
+import { parseSettingSourcesFlag } from './features/config/utils/settings/constants.js';
+import { plural } from './shared/utils/stringUtils.js';
+import { type ChannelEntry, getInitialMainLoopModel, getIsNonInteractiveSession, getSdkBetas, getSessionId, getUserMsgOptIn, setAllowedChannels, setAllowedSettingSources, setChromeFlagOverride, setClientType, setCwdState, setDirectConnectServerUrl, setFlagSettingsPath, setInitialMainLoopModel, setInlinePlugins, setIsInteractive, setKairosActive, setOriginalCwd, setQuestionPreviewFormat, setSdkBetas, setSessionBypassPermissionsMode, setSessionPersistenceDisabled, setSessionSource, setUserMsgOptIn, switchSession } from './infra/bootstrap/state.js';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
-const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER') ? require('./utils/permissions/autoModeState.js') as typeof import('./utils/permissions/autoModeState.js') : null;
+const autoModeStateModule = feature('TRANSCRIPT_CLASSIFIER') ? require('./core/permissions/utils/autoModeState.js') as typeof import('./core/permissions/utils/autoModeState.js') : null;
 
 // TeleportRepoMismatchDialog, TeleportResumeWrapper dynamically imported at call sites
-import { migrateAutoUpdatesToSettings } from './migrations/migrateAutoUpdatesToSettings.js';
-import { migrateBypassPermissionsAcceptedToSettings } from './migrations/migrateBypassPermissionsAcceptedToSettings.js';
-import { migrateEnableAllProjectMcpServersToSettings } from './migrations/migrateEnableAllProjectMcpServersToSettings.js';
-import { migrateFennecToOpus } from './migrations/migrateFennecToOpus.js';
-import { migrateLegacyOpusToCurrent } from './migrations/migrateLegacyOpusToCurrent.js';
-import { migrateOpusToOpus1m } from './migrations/migrateOpusToOpus1m.js';
-import { migrateReplBridgeEnabledToRemoteControlAtStartup } from './migrations/migrateReplBridgeEnabledToRemoteControlAtStartup.js';
-import { migrateSonnet1mToSonnet45 } from './migrations/migrateSonnet1mToSonnet45.js';
-import { migrateSonnet45ToSonnet46 } from './migrations/migrateSonnet45ToSonnet46.js';
-import { resetAutoModeOptInForDefaultOffer } from './migrations/resetAutoModeOptInForDefaultOffer.js';
-import { resetProToOpusDefault } from './migrations/resetProToOpusDefault.js';
-import { createRemoteSessionConfig } from './remote/RemoteSessionManager.js';
+import { migrateAutoUpdatesToSettings } from './infra/migrations/migrateAutoUpdatesToSettings.js';
+import { migrateBypassPermissionsAcceptedToSettings } from './infra/migrations/migrateBypassPermissionsAcceptedToSettings.js';
+import { migrateEnableAllProjectMcpServersToSettings } from './infra/migrations/migrateEnableAllProjectMcpServersToSettings.js';
+import { migrateFennecToOpus } from './infra/migrations/migrateFennecToOpus.js';
+import { migrateLegacyOpusToCurrent } from './infra/migrations/migrateLegacyOpusToCurrent.js';
+import { migrateOpusToOpus1m } from './infra/migrations/migrateOpusToOpus1m.js';
+import { migrateReplBridgeEnabledToRemoteControlAtStartup } from './infra/migrations/migrateReplBridgeEnabledToRemoteControlAtStartup.js';
+import { migrateSonnet1mToSonnet45 } from './infra/migrations/migrateSonnet1mToSonnet45.js';
+import { migrateSonnet45ToSonnet46 } from './infra/migrations/migrateSonnet45ToSonnet46.js';
+import { resetAutoModeOptInForDefaultOffer } from './infra/migrations/resetAutoModeOptInForDefaultOffer.js';
+import { resetProToOpusDefault } from './infra/migrations/resetProToOpusDefault.js';
+import { createRemoteSessionConfig } from './infra/remote/RemoteSessionManager.js';
 /* eslint-enable @typescript-eslint/no-require-imports */
 // teleportWithProgress dynamically imported at call site
-import { createDirectConnectSession, DirectConnectError } from './server/createDirectConnectSession.js';
-import { initializeLspServerManager } from './services/lsp/manager.js';
-import { shouldEnablePromptSuggestion } from './services/PromptSuggestion/promptSuggestion.js';
-import { type AppState, getDefaultAppState, IDLE_SPECULATION_STATE } from './state/AppStateStore.js';
-import { onChangeAppState } from './state/onChangeAppState.js';
-import { createStore } from './state/store.js';
-import { asSessionId } from './types/ids.js';
-import { filterAllowedSdkBetas } from './utils/betas.js';
-import { isInBundledMode, isRunningWithBun } from './utils/bundledMode.js';
-import { logForDiagnosticsNoPII } from './utils/diagLogs.js';
-import { filterExistingPaths, getKnownPathsForRepo } from './utils/githubRepoPathMapping.js';
-import { clearPluginCache, loadAllPluginsCacheOnly } from './utils/plugins/pluginLoader.js';
-import { migrateChangelogFromConfig } from './utils/releaseNotes.js';
-import { SandboxManager } from './utils/sandbox/sandbox-adapter.js';
-import { fetchSession, prepareApiRequest } from './utils/teleport/api.js';
-import { checkOutTeleportedSessionBranch, processMessagesForTeleportResume, teleportToRemoteWithErrorHandling, validateGitState, validateSessionRepository } from './utils/teleport.js';
-import { shouldEnableThinkingByDefault, type ThinkingConfig } from './utils/thinking.js';
-import { initUser, resetUserCache } from './utils/user.js';
-import { getTmuxInstallInstructions, isTmuxAvailable, parsePRReference } from './utils/worktree.js';
+import { createDirectConnectSession, DirectConnectError } from './infra/server/createDirectConnectSession.js';
+import { initializeLspServerManager } from './features/editor/services/lsp/manager.js';
+import { shouldEnablePromptSuggestion } from './ui/services/PromptSuggestion/promptSuggestion.js';
+import { type AppState, getDefaultAppState, IDLE_SPECULATION_STATE } from './core/state/AppStateStore.js';
+import { onChangeAppState } from './core/state/onChangeAppState.js';
+import { createStore } from './core/state/store.js';
+import { asSessionId } from './shared/types/ids.js';
+import { filterAllowedSdkBetas } from './core/utils/betas.js';
+import { isInBundledMode, isRunningWithBun } from './features/config/utils/bundledMode.js';
+import { logForDiagnosticsNoPII } from './infra/utils/diagLogs.js';
+import { filterExistingPaths, getKnownPathsForRepo } from './features/git/utils/githubRepoPathMapping.js';
+import { clearPluginCache, loadAllPluginsCacheOnly } from './features/plugins/utils/pluginLoader.js';
+import { migrateChangelogFromConfig } from './infra/utils/releaseNotes.js';
+import { SandboxManager } from './core/utils/sandbox/sandbox-adapter.js';
+import { fetchSession, prepareApiRequest } from './infra/utils/teleport/api.js';
+import { checkOutTeleportedSessionBranch, processMessagesForTeleportResume, teleportToRemoteWithErrorHandling, validateGitState, validateSessionRepository } from './shared/utils/teleport.js';
+import { shouldEnableThinkingByDefault, type ThinkingConfig } from './core/utils/thinking.js';
+import { initUser, resetUserCache } from './infra/utils/user.js';
+import { getTmuxInstallInstructions, isTmuxAvailable, parsePRReference } from './features/git/utils/worktree.js';
 
 // eslint-disable-next-line custom-rules/no-top-level-side-effects
 profileCheckpoint('main_tsx_imports_loaded');
@@ -649,12 +649,12 @@ export async function main() {
     if (handleUriIdx !== -1 && process.argv[handleUriIdx + 1]) {
       const {
         enableConfigs
-      } = await import('./utils/config.js');
+      } = await import('./features/config/utils/config.js');
       enableConfigs();
       const uri = process.argv[handleUriIdx + 1]!;
       const {
         handleDeepLinkUri
-      } = await import('./utils/deepLink/protocolHandler.js');
+      } = await import('./features/config/utils/deepLink/protocolHandler.js');
       const exitCode = await handleDeepLinkUri(uri);
       process.exit(exitCode);
     }
@@ -666,11 +666,11 @@ export async function main() {
     if (process.platform === 'darwin' && process.env.__CFBundleIdentifier === 'com.anthropic.claude-code-url-handler') {
       const {
         enableConfigs
-      } = await import('./utils/config.js');
+      } = await import('./features/config/utils/config.js');
       enableConfigs();
       const {
         handleUrlSchemeLaunch
-      } = await import('./utils/deepLink/protocolHandler.js');
+      } = await import('./features/config/utils/deepLink/protocolHandler.js');
       const urlSchemeResult = await handleUrlSchemeLaunch();
       process.exit(urlSchemeResult ?? 1);
     }
@@ -930,7 +930,7 @@ async function run(): Promise<CommanderCommand> {
     // silently drop events on process.exit(). Both inits are idempotent.
     const {
       initSinks
-    } = await import('./utils/sinks.js');
+    } = await import('./shared/utils/sinks.js');
     initSinks();
     profileCheckpoint('preAction_after_sinks');
 
@@ -961,7 +961,7 @@ async function run(): Promise<CommanderCommand> {
     // Load settings sync (non-blocking, fail-open)
     // CLI: uploads local settings to remote (CCR download is handled by print.ts)
     if (feature('UPLOAD_USER_SETTINGS')) {
-      void import('./services/settingsSync/index.js').then(m => m.uploadUserSettingsInBackground());
+      void import('./features/config/services/settingsSync/index.js').then(m => m.uploadUserSettingsInBackground());
     }
     profileCheckpoint('preAction_after_settings_sync');
   });
@@ -1478,7 +1478,7 @@ async function run(): Promise<CommanderCommand> {
           const {
             isComputerUseMCPServer,
             COMPUTER_USE_MCP_SERVER_NAME
-          } = await import('src/utils/computerUse/common.js');
+          } = await import('./features/interaction/utils/computerUse/common.js');
           if (nonSdkConfigNames.some(isComputerUseMCPServer)) {
             reservedNameError = `Invalid MCP configuration: "${COMPUTER_USE_MCP_SERVER_NAME}" is a reserved MCP name.`;
           }
@@ -1609,11 +1609,11 @@ async function run(): Promise<CommanderCommand> {
       try {
         const {
           getChicagoEnabled
-        } = await import('src/utils/computerUse/gates.js');
+        } = await import('./features/interaction/utils/computerUse/gates.js');
         if (getChicagoEnabled()) {
           const {
             setupComputerUseMCP
-          } = await import('src/utils/computerUse/setup.js');
+          } = await import('./features/interaction/utils/computerUse/setup.js');
           const {
             mcpConfig,
             allowedTools: cuTools
@@ -1730,10 +1730,10 @@ async function run(): Promise<CommanderCommand> {
       const {
         BRIEF_TOOL_NAME,
         LEGACY_BRIEF_TOOL_NAME
-      } = require('./tools/BriefTool/prompt.js') as typeof import('./tools/BriefTool/prompt.js');
+      } = require('./core/tools/BriefTool/prompt.js') as typeof import('./core/tools/BriefTool/prompt.js');
       const {
         isBriefEntitled
-      } = require('./tools/BriefTool/BriefTool.js') as typeof import('./tools/BriefTool/BriefTool.js');
+      } = require('./core/tools/BriefTool/BriefTool.js') as typeof import('./core/tools/BriefTool/BriefTool.js');
       /* eslint-enable @typescript-eslint/no-require-imports */
       const parsed = parseToolListFromCLI(baseTools);
       if ((parsed.includes(BRIEF_TOOL_NAME) || parsed.includes(LEGACY_BRIEF_TOOL_NAME)) && isBriefEntitled()) {
@@ -1872,7 +1872,7 @@ async function run(): Promise<CommanderCommand> {
     if (feature('COORDINATOR_MODE') && isEnvTruthy(process.env.CLAUDE_CODE_COORDINATOR_MODE)) {
       const {
         applyCoordinatorToolFilter
-      } = await import('./utils/toolPool.js');
+      } = await import('./core/utils/toolPool.js');
       tools = applyCoordinatorToolFilter(tools);
     }
     profileCheckpoint('action_tools_loaded');
@@ -1906,7 +1906,7 @@ async function run(): Promise<CommanderCommand> {
     const setupStart = Date.now();
     const {
       setup
-    } = await import('./setup.js');
+    } = await import('./infra/setup.js');
     const messagingSocketPath = feature('UDS_INBOX') ? (options as {
       messagingSocketPath?: string;
     }).messagingSocketPath : undefined;
@@ -2185,7 +2185,7 @@ async function run(): Promise<CommanderCommand> {
       /* eslint-disable @typescript-eslint/no-require-imports */
       const {
         isBriefEntitled
-      } = require('./tools/BriefTool/BriefTool.js') as typeof import('./tools/BriefTool/BriefTool.js');
+      } = require('./core/tools/BriefTool/BriefTool.js') as typeof import('./core/tools/BriefTool/BriefTool.js');
       /* eslint-enable @typescript-eslint/no-require-imports */
       if (isBriefEntitled()) {
         setUserMsgOptIn(true);
@@ -2198,7 +2198,7 @@ async function run(): Promise<CommanderCommand> {
       proactive?: boolean;
     }).proactive || isEnvTruthy(process.env.CLAUDE_CODE_PROACTIVE)) && !coordinatorModeModule?.isCoordinatorMode()) {
       /* eslint-disable @typescript-eslint/no-require-imports */
-      const briefVisibility = feature('KAIROS') || feature('KAIROS_BRIEF') ? (require('./tools/BriefTool/BriefTool.js') as typeof import('./tools/BriefTool/BriefTool.js')).isBriefEnabled() ? 'Call SendUserMessage at checkpoints to mark where things stand.' : 'The user will see any text you output.' : 'The user will see any text you output.';
+      const briefVisibility = feature('KAIROS') || feature('KAIROS_BRIEF') ? (require('./core/tools/BriefTool/BriefTool.js') as typeof import('./core/tools/BriefTool/BriefTool.js')).isBriefEnabled() ? 'Call SendUserMessage at checkpoints to mark where things stand.' : 'The user will see any text you output.' : 'The user will see any text you output.';
       /* eslint-enable @typescript-eslint/no-require-imports */
       const proactivePrompt = `\n# Proactive Mode\n\nYou are in proactive mode. Take initiative — explore, act, and make progress without waiting for instructions.\n\nStart by briefly greeting the user.\n\nYou will receive periodic <tick> prompts. These are check-ins. Do whatever seems most useful, or call Sleep if there's nothing to do. ${briefVisibility}`;
       appendSystemPrompt = appendSystemPrompt ? `${appendSystemPrompt}\n\n${proactivePrompt}` : proactivePrompt;
@@ -2225,7 +2225,7 @@ async function run(): Promise<CommanderCommand> {
       }
       const {
         createRoot
-      } = await import('./ink.js');
+      } = await import('./ui/ink.js');
       root = await createRoot(ctx.renderOptions);
 
       // Log startup time now, before any blocking dialog renders. Logging
@@ -2246,7 +2246,7 @@ async function run(): Promise<CommanderCommand> {
       if (feature('BRIDGE_MODE') && remoteControlOption !== undefined) {
         const {
           getBridgeDisabledReason
-        } = await import('./bridge/bridgeEnabled.js');
+        } = await import('./features/bridge/bridgeEnabled.js');
         const disabledReason = await getBridgeDisabledReason();
         remoteControl = disabledReason === null;
         if (disabledReason) {
@@ -2290,7 +2290,7 @@ async function run(): Promise<CommanderCommand> {
         // — enrollTrustedDevice() via checkGate_CACHED_OR_BLOCKING (awaits
         // the GrowthBook reinit above), clearTrustedDeviceToken() via the
         // sync cached check (acceptable since clear is idempotent).
-        void import('./bridge/trustedDevice.js').then(m => {
+        void import('./features/bridge/trustedDevice.js').then(m => {
           m.clearTrustedDeviceToken();
           return m.enrollTrustedDevice();
         });
@@ -2815,7 +2815,7 @@ async function run(): Promise<CommanderCommand> {
       // that scripted calls don't need — the next interactive session reconciles.
       if (!isBareMode()) {
         startDeferredPrefetches();
-        void import('./utils/backgroundHousekeeping.js').then(m => m.startBackgroundHousekeeping());
+        void import('./infra/utils/backgroundHousekeeping.js').then(m => m.startBackgroundHousekeeping());
         if ("external" === 'ant') {
           void import('./utils/sdkHeapDumpMonitor.js').then(m => m.startSdkMemoryMonitor());
         }
@@ -2824,7 +2824,7 @@ async function run(): Promise<CommanderCommand> {
       profileCheckpoint('before_print_import');
       const {
         runHeadless
-      } = await import('src/cli/print.js');
+      } = await import('./infra/cli/print.js');
       profileCheckpoint('after_print_import');
       void runHeadless(inputPrompt, () => headlessStore.getState(), headlessStore.setState, commandsHeadless, tools, sdkMcpConfigs, agentDefinitions.activeAgents, {
         continue: options.continue,
@@ -2919,7 +2919,7 @@ async function run(): Promise<CommanderCommand> {
       /* eslint-disable @typescript-eslint/no-require-imports */
       const {
         isCcrMirrorEnabled
-      } = require('./bridge/bridgeEnabled.js') as typeof import('./bridge/bridgeEnabled.js');
+      } = require('./features/bridge/bridgeEnabled.js') as typeof import('./features/bridge/bridgeEnabled.js');
       /* eslint-enable @typescript-eslint/no-require-imports */
       ccrMirrorEnabled = isCcrMirrorEnabled();
     }
@@ -3107,7 +3107,7 @@ async function run(): Promise<CommanderCommand> {
         // Clear stale caches before resuming to ensure fresh file/skill discovery
         const {
           clearSessionCaches
-        } = await import('./commands/clear/caches.js');
+        } = await import('./features/session/commands/clear/caches.js');
         clearSessionCaches();
         const result = await loadConversationForResume(undefined /* sessionId */, undefined /* sourceFile */);
         if (!result) {
@@ -3311,7 +3311,7 @@ async function run(): Promise<CommanderCommand> {
       const {
         checkAndRefreshOAuthTokenIfNeeded,
         getClaudeAIOAuthTokens
-      } = await import('./utils/auth.js');
+      } = await import('./features/auth/utils/auth.js');
       await checkAndRefreshOAuthTokenIfNeeded();
       let apiCreds;
       try {
@@ -3358,7 +3358,7 @@ async function run(): Promise<CommanderCommand> {
       // Clear stale caches before resuming to ensure fresh file/skill discovery
       const {
         clearSessionCaches
-      } = await import('./commands/clear/caches.js');
+      } = await import('./features/session/commands/clear/caches.js');
       clearSessionCaches();
       let messages: MessageType[] | null = null;
       let processedResume: ProcessedResume | undefined = undefined;
@@ -3462,7 +3462,7 @@ async function run(): Promise<CommanderCommand> {
         // Create remote session config for the REPL
         const {
           getClaudeAIOAuthTokens: getTokensForRemote
-        } = await import('./utils/auth.js');
+        } = await import('./features/auth/utils/auth.js');
         const getAccessTokenForRemote = (): string => getTokensForRemote()?.accessToken ?? apiCreds.accessToken;
         const remoteSessionConfig = createRemoteSessionConfig(createdSession.id, getAccessTokenForRemote, apiCreds.orgUUID, hasInitialPrompt);
 
@@ -3560,7 +3560,7 @@ async function run(): Promise<CommanderCommand> {
             // Use progress UI for teleport
             const {
               teleportWithProgress
-            } = await import('./components/TeleportProgress.js');
+            } = await import('./ui/components/TeleportProgress.js');
             const result = await teleportWithProgress(root, teleport);
             // Track teleported session for reliability logging
             setTeleportedSessionInfo({
@@ -3901,7 +3901,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       mcpServeHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpServeHandler({
       debug,
       verbose
@@ -3918,19 +3918,19 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       mcpRemoveHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpRemoveHandler(name, options);
   });
   mcp.command('list').description('List configured MCP servers. Note: The workspace trust dialog is skipped and stdio servers from .mcp.json are spawned for health checks. Only use this command in directories you trust.').action(async () => {
     const {
       mcpListHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpListHandler();
   });
   mcp.command('get <name>').description('Get details about an MCP server. Note: The workspace trust dialog is skipped and stdio servers from .mcp.json are spawned for health checks. Only use this command in directories you trust.').action(async (name: string) => {
     const {
       mcpGetHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpGetHandler(name);
   });
   mcp.command('add-json <name> <json>').description('Add an MCP server (stdio or SSE) with a JSON string').option('-s, --scope <scope>', 'Configuration scope (local, user, or project)', 'local').option('--client-secret', 'Prompt for OAuth client secret (or set MCP_CLIENT_SECRET env var)').action(async (name: string, json: string, options: {
@@ -3939,7 +3939,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       mcpAddJsonHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpAddJsonHandler(name, json, options);
   });
   mcp.command('add-from-claude-desktop').description('Import MCP servers from Claude Desktop (Mac and WSL only)').option('-s, --scope <scope>', 'Configuration scope (local, user, or project)', 'local').action(async (options: {
@@ -3947,13 +3947,13 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       mcpAddFromDesktopHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpAddFromDesktopHandler(options);
   });
   mcp.command('reset-project-choices').description('Reset all approved and rejected project-scoped (.mcp.json) servers within this project').action(async () => {
     const {
       mcpResetChoicesHandler
-    } = await import('./cli/handlers/mcp.js');
+    } = await import('./infra/cli/handlers/mcp.js');
     await mcpResetChoicesHandler();
   });
 
@@ -3990,7 +3990,7 @@ async function run(): Promise<CommanderCommand> {
         writeServerLock,
         removeServerLock,
         probeRunningServer
-      } = await import('./server/lockfile.js');
+      } = await import('./infra/utils/lockfile.js');
       const existing = await probeRunningServer();
       if (existing) {
         process.stderr.write(`A claude server is already running (pid ${existing.pid}) at ${existing.httpUrl}\n`);
@@ -4111,7 +4111,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       authLogin
-    } = await import('./cli/handlers/auth.js');
+    } = await import('./infra/cli/handlers/auth.js');
     await authLogin({
       email,
       sso,
@@ -4125,13 +4125,13 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       authStatus
-    } = await import('./cli/handlers/auth.js');
+    } = await import('./infra/cli/handlers/auth.js');
     await authStatus(opts);
   });
   auth.command('logout').description('Log out from your Anthropic account').action(async () => {
     const {
       authLogout
-    } = await import('./cli/handlers/auth.js');
+    } = await import('./infra/cli/handlers/auth.js');
     await authLogout();
   });
 
@@ -4151,7 +4151,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginValidateHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginValidateHandler(manifestPath, options);
   });
 
@@ -4163,7 +4163,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginListHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginListHandler(options);
   });
 
@@ -4176,7 +4176,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       marketplaceAddHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await marketplaceAddHandler(source, options);
   });
   marketplaceCmd.command('list').description('List all configured marketplaces').option('--json', 'Output as JSON').addOption(coworkOption()).action(async (options: {
@@ -4185,7 +4185,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       marketplaceListHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await marketplaceListHandler(options);
   });
   marketplaceCmd.command('remove <name>').alias('rm').description('Remove a configured marketplace').addOption(coworkOption()).action(async (name: string, options: {
@@ -4193,7 +4193,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       marketplaceRemoveHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await marketplaceRemoveHandler(name, options);
   });
   marketplaceCmd.command('update [name]').description('Update marketplace(s) from their source - updates all if no name specified').addOption(coworkOption()).action(async (name: string | undefined, options: {
@@ -4201,7 +4201,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       marketplaceUpdateHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await marketplaceUpdateHandler(name, options);
   });
 
@@ -4212,7 +4212,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginInstallHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginInstallHandler(plugin, options);
   });
 
@@ -4224,7 +4224,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginUninstallHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginUninstallHandler(plugin, options);
   });
 
@@ -4235,7 +4235,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginEnableHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginEnableHandler(plugin, options);
   });
 
@@ -4247,7 +4247,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginDisableHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginDisableHandler(plugin, options);
   });
 
@@ -4258,7 +4258,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       pluginUpdateHandler
-    } = await import('./cli/handlers/plugins.js');
+    } = await import('./infra/cli/handlers/plugins.js');
     await pluginUpdateHandler(plugin, options);
   });
   // END ANT-ONLY
@@ -4269,7 +4269,7 @@ async function run(): Promise<CommanderCommand> {
       setupTokenHandler
     }, {
       createRoot
-    }] = await Promise.all([import('./cli/handlers/util.js'), import('./ink.js')]);
+    }] = await Promise.all([import('./infra/cli/handlers/util.js'), import('./ui/ink.js')]);
     const root = await createRoot(getBaseRenderOptions(false));
     await setupTokenHandler(root);
   });
@@ -4278,7 +4278,7 @@ async function run(): Promise<CommanderCommand> {
   program.command('agents').description('List configured agents').option('--setting-sources <sources>', 'Comma-separated list of setting sources to load (user, project, local).').action(async () => {
     const {
       agentsHandler
-    } = await import('./cli/handlers/agents.js');
+    } = await import('./infra/cli/handlers/agents.js');
     await agentsHandler();
     process.exit(0);
   });
@@ -4290,21 +4290,21 @@ async function run(): Promise<CommanderCommand> {
       autoModeCmd.command('defaults').description('Print the default auto mode environment, allow, and deny rules as JSON').action(async () => {
         const {
           autoModeDefaultsHandler
-        } = await import('./cli/handlers/autoMode.js');
+        } = await import('./infra/cli/handlers/autoMode.js');
         autoModeDefaultsHandler();
         process.exit(0);
       });
       autoModeCmd.command('config').description('Print the effective auto mode config as JSON: your settings where set, defaults otherwise').action(async () => {
         const {
           autoModeConfigHandler
-        } = await import('./cli/handlers/autoMode.js');
+        } = await import('./infra/cli/handlers/autoMode.js');
         autoModeConfigHandler();
         process.exit(0);
       });
       autoModeCmd.command('critique').description('Get AI feedback on your custom auto mode rules').option('--model <model>', 'Override which model is used').action(async options => {
         const {
           autoModeCritiqueHandler
-        } = await import('./cli/handlers/autoMode.js');
+        } = await import('./infra/cli/handlers/autoMode.js');
         await autoModeCritiqueHandler(options);
         process.exit();
       });
@@ -4327,7 +4327,7 @@ async function run(): Promise<CommanderCommand> {
       // If somehow reached, delegate to bridgeMain.
       const {
         bridgeMain
-      } = await import('./bridge/bridgeMain.js');
+      } = await import('./features/bridge/bridgeMain.js');
       await bridgeMain(process.argv.slice(3));
     });
   }
@@ -4348,7 +4348,7 @@ async function run(): Promise<CommanderCommand> {
       doctorHandler
     }, {
       createRoot
-    }] = await Promise.all([import('./cli/handlers/util.js'), import('./ink.js')]);
+    }] = await Promise.all([import('./infra/cli/handlers/util.js'), import('./ui/ink.js')]);
     const root = await createRoot(getBaseRenderOptions(false));
     await doctorHandler(root);
   });
@@ -4362,7 +4362,7 @@ async function run(): Promise<CommanderCommand> {
   program.command('update').alias('upgrade').description('Check for updates and install if available').action(async () => {
     const {
       update
-    } = await import('src/cli/update.js');
+    } = await import('./infra/cli/update.js');
     await update();
   });
 
@@ -4397,7 +4397,7 @@ async function run(): Promise<CommanderCommand> {
   }) => {
     const {
       installHandler
-    } = await import('./cli/handlers/util.js');
+    } = await import('./infra/cli/handlers/util.js');
     await installHandler(target, options);
   });
 
@@ -4613,7 +4613,7 @@ function maybeActivateProactive(options: unknown): void {
     proactive?: boolean;
   }).proactive || isEnvTruthy(process.env.CLAUDE_CODE_PROACTIVE))) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const proactiveModule = require('./proactive/index.js');
+    const proactiveModule = require('./ui/components/wizard/index.js');
     if (!proactiveModule.isProactiveActive()) {
       proactiveModule.activateProactive('command');
     }
@@ -4636,7 +4636,7 @@ function maybeActivateBrief(options: unknown): void {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const {
     isBriefEntitled
-  } = require('./tools/BriefTool/BriefTool.js') as typeof import('./tools/BriefTool/BriefTool.js');
+  } = require('./core/tools/BriefTool/BriefTool.js') as typeof import('./core/tools/BriefTool/BriefTool.js');
   /* eslint-enable @typescript-eslint/no-require-imports */
   const entitled = isBriefEntitled();
   if (entitled) {
